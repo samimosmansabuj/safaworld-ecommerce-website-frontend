@@ -39,7 +39,6 @@
   color: #555555;
 }
 
-
 /* ───────────── PRODUCT GRID ───────────── */
 .products-grid {
   display: grid;
@@ -167,7 +166,6 @@
   opacity: .9;
 }
 
-
 /* ───────────── PAGINATION ───────────── */
 .pagination {
   display: flex;
@@ -199,7 +197,6 @@
   font-weight: 600;
   padding: 6px 10px;
 }
-
 
 /* ───────────── RESPONSIVE ───────────── */
 
@@ -255,8 +252,6 @@
     color: var(--lighter);
   }
 
-
-
   .products-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
@@ -300,4 +295,44 @@
     padding: 5px 8px;
     font-size: 11px;
   }
+}
+
+.camp-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 12em;
+  height: 12em;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: 10px;
+}
+
+.camp-corner-lg {
+  font-size: 14px;
+}
+
+.camp-band {
+  position: absolute;
+  top: 2.5em;
+  left: -4em;
+  width: 16em;
+  height: 3em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(#E01010, #CC0000);
+  color: #fff;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3);
+}
+
+.camp-band small {
+  font-size: .8em;
+  font-weight: 700;
 }

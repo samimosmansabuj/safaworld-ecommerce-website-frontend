@@ -163,7 +163,6 @@ async function featureSectionAdd() {
     }
 }
 
-
 function listProductCard(product) {
     const slug = product.slug || makeSlug(product.name);
     let image = "";
@@ -180,10 +179,11 @@ function listProductCard(product) {
     return `
     <div class="prod-card">
         <div class="prod-img" onclick="openProduct('${slug}')">
+            ${typeof cardBadgeHtml === "function" ? cardBadgeHtml(product) : ""}
             <img src="${image}" alt="${productName}">
         </div>
         <div class="prod-name" onclick="openProduct('${slug}')">${productName}</div>
-        <div class="prod-price">৳ ${product.discount_price || product.price} <span class="price-orig">৳ ${product.price}</span></div>
+        <div class="prod-price">${typeof cardPriceHtml === "function" ? cardPriceHtml(product) : `৳ ${product.discount_price || product.price} <span class="price-orig">৳ ${product.price}</span>`}</div>
         <button class="prod-cart" onclick="handleListCartClick(${product.id}, '${slug}', ${hasVariants})">+ Cart</button>
     </div>
     `
