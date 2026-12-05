@@ -44,16 +44,16 @@
 
   <link rel="stylesheet" href="css/checkout.css?v=32">
   <link rel="stylesheet" href="css/home.css?v=32">
-  <link rel="stylesheet" href="css/products.css?v=32">
+  <link rel="stylesheet" href="css/products.css?v=50">
   <link rel="stylesheet" href="css/product.css?v=33">
   <link rel="stylesheet" href="css/info-pages.css?v=32">
+  <link rel="stylesheet" href="css/campaign.css?v=5">
 
 </head>
 
 <body>
   <!-- GLOBAL LOADER -->
   <div id="global-loader" class="global-loader"></div>
-
 
   <!-- COMPONENTS -->
   <div id="toast-container"></div>
@@ -137,6 +137,8 @@
               <span class="price-orig" id="productOldPrice"></span>
               <span class="price-disc" id="productDiscount"></span>
             </div>
+            <div id="cmpPdBox" class="cmp-pd-box" style="display:none;"></div>
+            <div id="cmpPdNotice" class="cmp-pd-notice" style="display:none;" role="status"></div>
           </div>
           <div id="variantPickerWrap" class="variant-picker-wrap"></div>
 <div id="productOfferWrap" style="display:none;"></div>
@@ -170,7 +172,6 @@
         </div>
       </div>
     </div>
-
 
     <!-- ⑤ TABS -->
     <div class="lp-section" id="tabsSection">
@@ -271,7 +272,6 @@
 
     </div>
 
-
     <!-- ⑥ CTA -->
     <div class="lp-cta-section">
 
@@ -304,7 +304,6 @@
       </div>
 
     </div>
-
 
     <!-- ⑦ RELATED PRODUCTS -->
     <div class="lp-section">
@@ -341,7 +340,6 @@
     <div id="eco-container"></div>
     <div id="footer-container"></div>
   </div>
-
 
   <!-- STICKY BAR -->
   <div class="sticky-bar">
@@ -418,19 +416,20 @@
   <script src="js/tracking.js?v=44"></script>
   <script src="js/activity-tracker.js?v=44"></script>
   <script>window.__DEFER_TRACKING_INIT__ = true;</script>
-  <script src="js/marketing.js?v=44"></script>
-  <script src="js/config.js?v=44"></script>
-  <script src="js/main.js?v=44"></script>
-  <script src="js/spa-router.js?v=44"></script>
+  <script src="js/marketing.js?v=50"></script>
+  <script src="js/config.js?v=50"></script>
+  <script src="js/campaign.js?v=5"></script>
+  <script src="js/main.js?v=50"></script>
+  <script src="js/spa-router.js?v=50"></script>
   <script src="js/meta-manager.js?v=44"></script>
   <script src="js/pwa-installer.js?v=44"></script>
-  <script src="js/loadComponents.js?v=44"></script>
+  <script src="js/loadComponents.js?v=50"></script>
   <script src="js/site-content.js?v=44"></script>
-  <script src="js/cart.js?v=44"></script>
+  <script src="js/cart.js?v=50"></script>
   <script src="js/wishlist.js?v=44"></script>
-  <script src="js/product-details.js?v=44"></script>
+  <script src="js/product-details.js?v=50"></script>
   <script src="js/auth.js?v=44"></script>
-  <script src="js/product_list.js?v=44"></script>
+  <script src="js/product_list.js?v=50"></script>
 
 </body>
 

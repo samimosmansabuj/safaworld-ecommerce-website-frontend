@@ -152,6 +152,7 @@ async function loadHeroSlider() {
             SLIDES = [];
         }
 
+        await addCampaignSlides();
         renderSlider();
         if (typeof window.hideLoader === "function") window.hideLoader();
 
@@ -162,6 +163,37 @@ async function loadHeroSlider() {
         if (typeof window.hideLoader === "function") window.hideLoader();
     }
 }
+
+async function addCampaignSlides() {
+    try {
+        if (!window.PWCampaign) return;
+        const list = await PWCampaign.getList(true);
+        const slides = list
+            .filter(c => c.show_in_slider && (c.status === "live" || c.status === "upcoming"))
+            .filter(c => c.status !== "live" || Date.parse(c.end_at) > PWCampaign.now())
+            .map(c => ({
+                is_campaign: true,
+                slug: c.slug,
+                status: c.status,
+                start_at: c.start_at,
+                end_at: c.end_at,
+                title: c.hero_title || c.title,
+                image: c.banner_desktop || c.thumbnail || c.banner_mobile || null,
+                url: PWCampaign.campaignUrl(c.slug),
+                button_name: c.hero_button_text || "Shop Now",
+                price: null
+            }));
+        SLIDES = slides.concat(SLIDES.filter(s => !s.is_campaign));
+    } catch (e) {
+        console.error("CAMPAIGN SLIDES ERROR:", e);
+    }
+}
+
+document.addEventListener("pwcampaign:expired", e => {
+    const el = e.detail && e.detail.el;
+    if (!el || !el.closest || !el.closest(".hero-slider")) return;
+    setTimeout(loadHeroSlider, 1500);
+});
 
 function renderSlider() {
 
@@ -192,12 +224,18 @@ function renderSlider() {
                 : API_BASE + s.image)
             : "";
 
-        const priceHTML = s.price
+        let priceHTML = s.price
             ? `<p>৳ ${s.price}</p>`
             : "";
 
+        if (s.is_campaign && window.PWCampaign) {
+            const live = s.status === "live";
+            priceHTML = `<p class="slide-sub">${live ? "Live now" : "Coming soon"}</p>
+                <span class="slide-count" ${PWCampaign.countAttrs(live ? s.end_at : s.start_at, live ? "full-end" : "full-start", live ? "end" : "start", s.slug)}></span>`;
+        }
+
         return `
-        <div class="slide ${i === 0 ? "active" : ""}">
+        <div class="slide ${s.is_campaign ? "slide-campaign " : ""}${i === 0 ? "active" : ""}">
 
             <div class="slide-content">
 
@@ -235,6 +273,7 @@ function renderSlider() {
     `;
 
     startSliderAuto();
+    if (window.PWCampaign) PWCampaign.tick();
 }
 
 function goSliderLink(url) {
@@ -614,15 +653,62 @@ async function updateWishlistCount() {
 /* =========================
    ── QUICK ADD CART (guest + logged-in, simple products only)
 ========================= */
+window.__CAMP_LISTING = window.__CAMP_LISTING || {};
+
+function cardPriceHtml(p) {
+    const c = p.campaign_listing;
+    if (!c || !(Number(c.campaign_price) > 0)) {
+        return `৳ ${p.discount_price || p.price} <span class="price-orig">৳ ${p.price}</span>`;
+    }
+    window.__CAMP_LISTING[p.id] = p;
+    const hasStrike = Number(c.strike_price) > Number(c.campaign_price);
+    return `৳ ${c.campaign_price} ${hasStrike ? `<span class="price-orig">৳ ${c.strike_price}</span>` : ""}`;
+}
+
+function campCornerHtml(text, big, id) {
+    const parts = String(text).split(" · ");
+    const inner = parts.length > 1
+        ? `<small>${parts[0]}</small><span>${parts.slice(1).join(" · ")}</span>`
+        : `<span>${text}</span>`;
+    return `<span${id ? ` id="${id}"` : ""} class="camp-corner${big ? " camp-corner-lg" : ""}"><span class="camp-band">${inner}</span></span>`;
+}
+
+function cardBadgeHtml(p) {
+    const c = p.campaign_listing;
+    if (!c || !c.badge_text || !(Number(c.strike_price) > Number(c.campaign_price))) return "";
+    return campCornerHtml(c.badge_text);
+}
+
+function autoCampaignSnapshot(p) {
+    const c = p.campaign_listing;
+    const camp = Number(c.campaign_price);
+    const strike = Number(c.strike_price);
+    return {
+        name: p.name,
+        image: p.image || "",
+        price: strike > camp ? strike : Number(p.price),
+        discount_price: camp,
+        campaign: c.campaign_slug,
+        campaign_price: camp,
+        surface: c.campaign_surface || "ecom",
+        is_customized: p.customization_mode === "mandatory",
+        customization_price: p.customization_price || 0
+    };
+}
+
 async function quickAddCart(productId, variantId = null, snapshot = null) {
 
     const token = localStorage.getItem("access") || localStorage.getItem("token");
-    const product = ALL_PRODUCTS.find(p => p.id === productId);
+    const product = ALL_PRODUCTS.find(p => p.id === productId) || window.__CAMP_LISTING[productId];
+    if (!snapshot && product && product.campaign_listing) snapshot = autoCampaignSnapshot(product);
+
+    const campaignSlug = snapshot?.campaign || null;
 
     GAAddToCartEvent({
         id: productId,
         name: snapshot?.name || product?.name || "",
-        discount_price: snapshot?.discount_price ?? snapshot?.price ?? product?.discount_price ?? product?.price
+        discount_price: snapshot?.discount_price ?? snapshot?.price ?? product?.discount_price ?? product?.price,
+        ...(campaignSlug ? { campaign: campaignSlug, campaign_price: snapshot?.campaign_price ?? snapshot?.discount_price } : {})
     });
 
     if (!token) {
@@ -641,6 +727,10 @@ async function quickAddCart(productId, variantId = null, snapshot = null) {
     try {
         const payload = { product_id: productId, quantity: 1 };
         if (variantId) payload.variant_id = variantId;
+        if (campaignSlug) {
+            payload.campaign = campaignSlug;
+            if (snapshot?.surface) payload.surface = snapshot.surface;
+        }
 
         const response = await fetch(`${API_BASE}/cart/add/`, {
             method: "POST",
@@ -923,7 +1013,6 @@ window.addEventListener("DOMContentLoaded", () => {
     updateCartCountFromBackend();
 
     updateWishlistCount();
-
 
     document.querySelector(".logout-btn")?.addEventListener("click", (e) => {
         e.preventDefault();

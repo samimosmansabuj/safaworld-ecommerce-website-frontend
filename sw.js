@@ -4,7 +4,7 @@
    and clean URL routing (/product/:slug)
    ======================================================= */
 
-   const CACHE_NAME = 'safaworld-pwa-v5';
+   const CACHE_NAME = 'safaworld-pwa-v7';
 
    const PRECACHE_ASSETS = [
        '/',
@@ -39,7 +39,8 @@
        'wishlist': 'wishlist.html',
        'cart': 'cart.html',
        'address': 'address.html',
-       'all_product': 'all_product.html'
+       'all_product': 'all_product.html',
+       'campaigns': 'campaigns.html'
    };
    
    self.addEventListener('install', (event) => {
@@ -117,6 +118,13 @@
            return;
        }
    
+       if (pathParts[0] === 'campaign' && pathParts[1]) {
+           event.respondWith(
+               fetch('/campaign.html').catch(() => caches.match('/offline.html'))
+           );
+           return;
+       }
+
        // 2. Check if it's a known static page
        if (STATIC_ROUTES[cleanPath]) {
            const targetHtml = '/' + STATIC_ROUTES[cleanPath] + (url.search || '');

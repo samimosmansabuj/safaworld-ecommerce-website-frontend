@@ -5,6 +5,9 @@
 let CURRENT_PRODUCT = null;
 let SELECTED_VARIANT = null;
 let VARIANT_ATTR_STATE = {};
+let CAMPAIGN_CTX = null;
+let CAMPAIGN_NOTICE = null;
+let CAMPAIGN_META = null;
 
 // ===== Hover (desktop) / drag (mobile) zoom on product image =====
 function initGalleryZoom() {
@@ -65,7 +68,6 @@ function initGalleryZoom() {
         // Browser will handle normal page scrolling.
     }, { passive: true });
 
-
     // =========================================
     // MOBILE
     // =========================================
@@ -78,14 +80,12 @@ function initGalleryZoom() {
 
     // }, { passive: true });
 
-
     // galMain.addEventListener('touchmove', (e) => {
     //     const t = e.touches[0];
 
     //     setZoomPoint(t.clientX, t.clientY);
 
     // }, { passive: true });
-
 
     // galMain.addEventListener('touchend', () => {
     //     galMain.classList.remove('zoomed');
@@ -170,6 +170,7 @@ function showProductError(msg) {
 
 async function loadProductDetails(explicitSlug) {
     const slug = explicitSlug || getProductSlug();
+    const campaignParam = getCampaignParam();
 
     if (!slug) {
         console.error("No slug found");
@@ -179,14 +180,16 @@ async function loadProductDetails(explicitSlug) {
 
     // Clean address bar immediately to /product/:slug
     if (window.location.pathname.includes("product-details") || window.location.search.includes("slug=") || !window.location.pathname.startsWith("/product/")) {
-        window.history.replaceState({ slug }, document.title, `/product/${slug}`);
+        window.history.replaceState({ slug }, document.title, `/product/${slug}` + (campaignParam ? `?campaign=${encodeURIComponent(campaignParam)}` : ""));
     }
     sessionStorage.setItem("current_product_slug", slug);
 
     const apiBase = window.API_BASE || (typeof API_BASE !== 'undefined' ? API_BASE : "https://crm.safaworldbd.com");
 
     try {
-        const res = await fetch(`${apiBase}/api/ecom/products/${slug}/`);
+        const res = campaignParam
+            ? await fetch(`${apiBase}/api/ecom/products/${slug}/?campaign=${encodeURIComponent(campaignParam)}`, { cache: "no-store" })
+            : await fetch(`${apiBase}/api/ecom/products/${slug}/`);
         if (!res.ok) {
             console.error("Product fetch failed HTTP status:", res.status);
             showProductError("Product not found");
@@ -203,6 +206,13 @@ async function loadProductDetails(explicitSlug) {
         }
 
         CURRENT_PRODUCT = product;
+        CAMPAIGN_CTX = null;
+        CAMPAIGN_NOTICE = null;
+        if (campaignParam) {
+            if (product.server_now && window.PWCampaign) PWCampaign.setServerNow(product.server_now);
+            if (product.campaign_pricing) CAMPAIGN_CTX = product.campaign_pricing;
+            else if (product.campaign_notice) CAMPAIGN_NOTICE = product.campaign_notice;
+        }
         window.__CURRENT_PRODUCT_ID__ = product.id;
         if (window.__runTracking) window.__runTracking();
         if (typeof window.trackProductView === "function") window.trackProductView(product.id);
@@ -212,7 +222,9 @@ async function loadProductDetails(explicitSlug) {
         // Fire ViewContent after tracking is fully initialized (fbq & __TRACKING_CONFIG__ ready)
         Promise.resolve(window.__TRACKING_READY__).then(() => {
             if (typeof GAViewItemEvent === 'function') {
-                GAViewItemEvent(product);
+                GAViewItemEvent(CAMPAIGN_CTX
+                    ? { ...product, discount_price: CAMPAIGN_CTX.campaign_price, campaign: CAMPAIGN_CTX.campaign_slug, campaign_price: CAMPAIGN_CTX.campaign_price }
+                    : product);
             }
         });
 
@@ -239,7 +251,6 @@ async function loadProductDetails(explicitSlug) {
         if (typeof window.injectProductMicrodata === 'function') {
             window.injectProductMicrodata(product, slug);
         }
-
 
         const name = product.name || "";
         const sku = product.sku || "";
@@ -288,6 +299,7 @@ async function loadProductDetails(explicitSlug) {
         ========================= */
         renderBadges(product);
         renderProductOffers(product);
+        renderCampaignBox();
 
         /* =========================
            IMAGES (default = product-level images)
@@ -380,7 +392,9 @@ function renderBadges(product) {
     if (product.is_bestseller) {
         html += `<span class="badge-chip badge-bestseller">🔥 Bestseller</span>`;
     }
-    if (Number(product.discount_price) > 0 && Number(product.discount_price) < Number(product.price)) {
+    if (CAMPAIGN_CTX) {
+        html += `<span class="badge-chip badge-campaign" id="cmpBadgeChip" style="display:none"></span>`;
+    } else if (Number(product.discount_price) > 0 && Number(product.discount_price) < Number(product.price)) {
         const off = Math.round(((product.price - product.discount_price) / product.price) * 100);
         html += `<span class="badge-chip badge-discount">${off}% OFF</span>`;
     }
@@ -559,8 +573,6 @@ function renderFAQs(faqs) {
         </div>
     `).join("");
 }
-
-
 
 /* =========================
    SMALL UTIL: escape user/CMS text before injecting as HTML
@@ -768,10 +780,35 @@ function selectVariantByAttributes(attrsWanted, variants, isUserClick = false) {
 ========================= */
 function renderPriceAndStock(price, discountPrice, stock) {
 
+    const cp = campaignVariantPricing();
+
     price = Number(price || 0);
     discountPrice = Number(discountPrice || 0);
-    const finalPrice = discountPrice || price;
+    let finalPrice = discountPrice || price;
+    let oldPriceText = (discountPrice && discountPrice < price) ? `৳ ${price}` : "";
+    let discountText = "";
+    if (discountPrice && discountPrice < price) {
+        const off = Math.round(((price - discountPrice) / price) * 100);
+        discountText = `${off}% OFF`;
+    }
     stock = parseInt(stock ?? 0, 10);
+
+    let campaignSoldOut = false;
+    let campaignLimited = false;
+    let showStrike = false;
+    if (cp) {
+        const camp = Number(cp.campaign_price || 0);
+        const strike = Number(cp.strike_price || 0);
+        showStrike = strike > camp;
+        finalPrice = camp;
+        oldPriceText = showStrike ? `৳ ${strike}` : "";
+        discountText = showStrike ? (cp.badge_text || "") : "";
+        if (cp.stock_limit != null) {
+            const left = Math.max(0, Number(cp.stock_left != null ? cp.stock_left : cp.stock_limit));
+            if (left <= 0) campaignSoldOut = true;
+            else if (left <= stock) { stock = left; campaignLimited = true; }
+        }
+    }
 
     const priceEl = document.getElementById("productPrice");
     if (priceEl) priceEl.textContent = `৳ ${finalPrice}`;
@@ -779,7 +816,6 @@ function renderPriceAndStock(price, discountPrice, stock) {
     const stickyPriceEl = document.getElementById("stickyPrice");
     if (stickyPriceEl) stickyPriceEl.textContent = `৳ ${finalPrice}`;
 
-    const oldPriceText = (discountPrice && discountPrice < price) ? `৳ ${price}` : "";
     const oldPriceEl = document.getElementById("productOldPrice");
     if (oldPriceEl) oldPriceEl.textContent = oldPriceText;
 
@@ -787,14 +823,7 @@ function renderPriceAndStock(price, discountPrice, stock) {
     if (stickyOldPriceEl) stickyOldPriceEl.textContent = oldPriceText;
 
     const discountEl = document.getElementById("productDiscount");
-    if (discountEl) {
-        if (discountPrice && discountPrice < price) {
-            const off = Math.round(((price - discountPrice) / price) * 100);
-            discountEl.textContent = `${off}% OFF`;
-        } else {
-            discountEl.textContent = "";
-        }
-    }
+    if (discountEl) discountEl.textContent = discountText;
 
     const stockLeftEl = document.getElementById("stockLeft");
     const stockStatusEl = document.getElementById("stockStatus");
@@ -804,9 +833,19 @@ function renderPriceAndStock(price, discountPrice, stock) {
     }
 
     if (stockStatusEl) {
-        if (stock <= 0) {
+        if (campaignSoldOut) {
+            stockStatusEl.textContent = "✖ Campaign stock finished";
+            stockStatusEl.style.color = "#dc2626";
+        } else if (stock <= 0) {
             stockStatusEl.textContent = "✖ Out of Stock";
             stockStatusEl.style.color = "#dc2626";
+        } else if (campaignLimited) {
+            stockStatusEl.textContent = `⚠ Only ${stock} left at campaign price`;
+            stockStatusEl.style.color = "#dc2626";
+            if (stockLeftEl) {
+                stockLeftEl.textContent = stock;
+                if (stockLeftEl.parentElement) stockLeftEl.parentElement.style.display = "block";
+            }
         } else if (stock <= 10) {
             stockStatusEl.textContent = `⚠ Only ${stock} left`;
             stockStatusEl.style.color = "#dc2626";
@@ -832,7 +871,13 @@ function renderPriceAndStock(price, discountPrice, stock) {
 
     buttons.forEach(btn => {
         if (!btn) return;
-        if (isOutOfStock) {
+        if (campaignSoldOut) {
+            if (btn.innerText !== "Campaign stock finished" && btn.innerText !== "Out of Stock") btn.dataset.originalText = btn.innerText;
+            btn.disabled = true;
+            btn.style.opacity = "0.5";
+            btn.style.cursor = "not-allowed";
+            btn.innerText = "Campaign stock finished";
+        } else if (isOutOfStock) {
             btn.disabled = true;
             btn.style.opacity = "0.5";
             btn.style.cursor = "not-allowed";
@@ -842,12 +887,136 @@ function renderPriceAndStock(price, discountPrice, stock) {
             btn.style.opacity = "1";
             btn.style.cursor = "pointer";
             // restore original label if it was overwritten
-            if (btn.innerText === "Out of Stock") {
+            if (btn.innerText === "Out of Stock" || btn.innerText === "Campaign stock finished") {
                 btn.innerText = btn.dataset.originalText || "Buy Now";
             }
         }
     });
+
+    paintCampaignBox(cp, showStrike, campaignSoldOut);
 }
+
+function getCampaignParam() {
+    const v = (new URLSearchParams(window.location.search).get("campaign") || "").trim();
+    return /^[A-Za-z0-9_-]+$/.test(v) ? v : "";
+}
+
+function activeCampaignSlug() {
+    return CAMPAIGN_CTX ? CAMPAIGN_CTX.campaign_slug : null;
+}
+
+function campaignVariantPricing() {
+    if (!CAMPAIGN_CTX) return null;
+    const base = CAMPAIGN_CTX;
+    if (SELECTED_VARIANT && Array.isArray(base.variants)) {
+        const v = base.variants.find(x => Number(x.variant_id) === Number(SELECTED_VARIANT.id));
+        if (v) return { ...v, campaign_slug: base.campaign_slug, stock_limit: base.stock_limit, stock_left: base.stock_left };
+    }
+    return base;
+}
+
+function campaignTitle() {
+    if (CAMPAIGN_META && CAMPAIGN_META.title) return CAMPAIGN_META.title;
+    return window.PWCampaign ? PWCampaign.prettySlug(activeCampaignSlug()) : (activeCampaignSlug() || "");
+}
+
+function campaignLineSnapshot() {
+    const slug = activeCampaignSlug();
+    if (!slug) return null;
+    const cp = campaignVariantPricing();
+    const camp = Number(cp.campaign_price || 0);
+    const strike = Number(cp.strike_price || 0);
+    return {
+        campaign: slug,
+        campaign_title: campaignTitle(),
+        campaign_price: camp,
+        price: strike > camp ? strike : Number(cp.regular_price || camp),
+        discount_price: camp
+    };
+}
+
+const CAMPAIGN_NOTICE_TEXT = {
+    ended: "This campaign has ended — the regular price is shown.",
+    not_in_campaign: "This product is not part of that campaign — the regular price is shown.",
+    not_started: "This campaign has not started yet — the regular price is shown."
+};
+
+function renderCampaignBox() {
+    const box = document.getElementById("cmpPdBox");
+    const note = document.getElementById("cmpPdNotice");
+    if (note) { note.style.display = "none"; note.textContent = ""; }
+    if (box) { box.style.display = "none"; box.innerHTML = ""; }
+
+    if (CAMPAIGN_NOTICE && note) {
+        note.textContent = CAMPAIGN_NOTICE_TEXT[CAMPAIGN_NOTICE] || "This campaign is not available — the regular price is shown.";
+        note.style.display = "block";
+    }
+    if (!CAMPAIGN_CTX || !box) return;
+
+    const slug = CAMPAIGN_CTX.campaign_slug;
+    box.innerHTML = `
+        <div class="cmp-pd-label">
+            <span class="cmp-pd-chip">🏷 <span id="cmpPdTitle">${escapeHtml(campaignTitle())}</span></span>
+            <span class="cmp-pd-ends" id="cmpPdEnds"></span>
+        </div>
+        <div class="cmp-pd-save" id="cmpPdSave"></div>
+        <div class="cmp-pd-out" id="cmpPdOut" style="display:none;"></div>`;
+    box.style.display = "block";
+
+    if (window.PWCampaign) {
+        PWCampaign.ensureCss();
+        PWCampaign.startTicker();
+        PWCampaign.getList().then(list => {
+            const c = (list || []).find(x => x.slug === slug);
+            if (!c) return;
+            CAMPAIGN_META = c;
+            const t = document.getElementById("cmpPdTitle");
+            if (t) t.textContent = c.title;
+            const ends = document.getElementById("cmpPdEnds");
+            const ms = Date.parse(c.end_at);
+            if (ends && isFinite(ms)) {
+                ends.setAttribute("data-cmp-count", String(ms));
+                ends.setAttribute("data-cmp-fmt", "label-end");
+                ends.setAttribute("data-cmp-kind", "end");
+                ends.setAttribute("data-cmp-slug", slug);
+                PWCampaign.tick();
+            }
+        }).catch(() => { });
+    }
+}
+
+function paintCampaignBox(cp, showStrike, soldOut) {
+    const chip = document.getElementById("cmpBadgeChip");
+    if (chip) {
+        chip.textContent = showStrike && cp && cp.badge_text ? `🏷 ${cp.badge_text}` : "";
+        chip.style.display = chip.textContent ? "" : "none";
+    }
+    const save = document.getElementById("cmpPdSave");
+    if (save) {
+        save.textContent = (cp && showStrike && Number(cp.savings_amount) > 0)
+            ? `You save ৳ ${cp.savings_amount} (${cp.savings_percent}%)` : "";
+    }
+    const out = document.getElementById("cmpPdOut");
+    if (out) {
+        if (soldOut && CURRENT_PRODUCT && CURRENT_PRODUCT.slug) {
+            out.innerHTML = `Campaign stock is finished. <a href="/product/${encodeURIComponent(CURRENT_PRODUCT.slug)}">Buy at the regular price →</a>`;
+            out.style.display = "block";
+        } else {
+            out.style.display = "none";
+        }
+    }
+}
+
+document.addEventListener("pwcampaign:expired", e => {
+    if (!e.detail || e.detail.kind !== "end" || !CAMPAIGN_CTX || e.detail.slug !== CAMPAIGN_CTX.campaign_slug) return;
+    const key = "cmp_reload_" + e.detail.slug;
+    try {
+        if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60000) return;
+        sessionStorage.setItem(key, String(Date.now()));
+    } catch (err) { }
+    if (typeof toast === "function") toast("Campaign has ended — updating the price");
+    setTimeout(() => window.location.reload(), 1500);
+});
 
 /* =========================
    BUTTONS (updated)
@@ -870,10 +1039,12 @@ function setupButtons(product, slug) {
                 return;
             }
 
+            const camp = campaignLineSnapshot();
             GAAddToCartEvent({
                 id: product.id,
                 name: product.name,
-                discount_price: SELECTED_VARIANT ? SELECTED_VARIANT.discount_price : product.discount_price
+                discount_price: camp ? camp.campaign_price : (SELECTED_VARIANT ? SELECTED_VARIANT.discount_price : product.discount_price),
+                ...(camp ? { campaign: camp.campaign, campaign_price: camp.campaign_price } : {})
             });
 
             if (typeof window.trackEvent === "function") {
@@ -881,6 +1052,7 @@ function setupButtons(product, slug) {
                     product_id: product.id,
                     variant_id: SELECTED_VARIANT ? SELECTED_VARIANT.id : null,
                     quantity: 1,
+                    ...(camp ? { campaign: camp.campaign } : {}),
                 });
             }
 
@@ -894,12 +1066,14 @@ function setupButtons(product, slug) {
                     price: variant ? variant.price : product.price,
                     discount_price: variant ? variant.discount_price : product.discount_price,
                     attributes: variant ? variant.attributes : null,
+                    ...(camp || {}),
                 });
 
                 localStorage.setItem("checkout_guest_items", JSON.stringify([{
                     product_id: product.id,
                     variant_id: variant ? variant.id : null,
-                    quantity: 1
+                    quantity: 1,
+                    ...(camp ? { campaign: camp.campaign } : {})
                 }]));
                 localStorage.removeItem("checkout_cart_ids");
 
@@ -914,6 +1088,7 @@ function setupButtons(product, slug) {
             try {
                 const payload = { product_id: product.id, quantity: 1 };
                 if (SELECTED_VARIANT) payload.variant_id = SELECTED_VARIANT.id;
+                if (camp) payload.campaign = camp.campaign;
 
                 const addRes = await fetch(`${API_BASE}/cart/add/`, {
                     method: "POST",
@@ -943,7 +1118,12 @@ function setupButtons(product, slug) {
                     return;
                 }
 
-                const cartItem = cartData.data[cartData.data.length - 1];
+                const cartItem =
+                    cartData.data.slice().reverse().find(ci =>
+                        ci.product_id === product.id &&
+                        (ci.variant_id || null) === (SELECTED_VARIANT ? SELECTED_VARIANT.id : null) &&
+                        (!("campaign" in ci) || (ci.campaign || null) === (camp ? camp.campaign : null))
+                    ) || cartData.data[cartData.data.length - 1];
                 localStorage.setItem("checkout_cart_ids", JSON.stringify([cartItem.id]));
                 localStorage.removeItem("checkout_guest_items");
 
@@ -972,12 +1152,14 @@ function setupButtons(product, slug) {
                 requireVariantSelection();
                 return;
             }
+            const camp = campaignLineSnapshot();
             quickAddCart(product.id, SELECTED_VARIANT ? SELECTED_VARIANT.id : null, {
                 name: product.name,
                 image: SELECTED_VARIANT?.image || product.images?.[0] || "",
                 price: SELECTED_VARIANT ? SELECTED_VARIANT.price : product.price,
                 discount_price: SELECTED_VARIANT ? SELECTED_VARIANT.discount_price : product.discount_price,
                 attributes: SELECTED_VARIANT ? SELECTED_VARIANT.attributes : null,
+                ...(camp || {}),
             });
         };
     });
@@ -1232,7 +1414,6 @@ function shareTo(type) {
 
     closeShare();
 }
-
 
 window.loadProductDetails = loadProductDetails;
 
