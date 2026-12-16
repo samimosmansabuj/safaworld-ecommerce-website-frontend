@@ -45,7 +45,7 @@
         if (document.querySelector('link[href*="campaign.css"]')) return;
         const l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = "css/campaign.css?v=5";
+        l.href = "css/campaign.css?v=60";
         document.head.appendChild(l);
     }
 

@@ -83,7 +83,7 @@
         if (document.querySelector('link[href*="campaign.css"]')) return;
         var l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = "css/campaign.css?v=1";
+        l.href = "css/campaign.css?v=60";
         document.head.appendChild(l);
     }
 
