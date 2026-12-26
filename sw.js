@@ -10,18 +10,18 @@
        '/',
        '/offline.html',
        '/manifest.json',
-       '/css/home.css?v=32',
-       '/css/products.css?v=32',
-       '/css/product.css?v=32',
+       '/css/home.css?v=999',
+       '/css/products.css?v=999',
+       '/css/product.css?v=999',
        '/images/safa-world-logo.jpg',
        '/images/logo-loader.png',
        '/images/icons/icon-192x192.png',
        '/images/icons/icon-512x512.png',
-       '/js/spa-router.js?v=322113',
-       '/js/loadComponents.js?v=43',
-       '/js/main.js?v=322112',
-       '/js/meta-manager.js?v=43',
-       '/js/pwa-installer.js?v=43'
+       '/js/spa-router.js?v=9992113',
+       '/js/loadComponents.js?v=999',
+       '/js/main.js?v=9992112',
+       '/js/meta-manager.js?v=999',
+       '/js/pwa-installer.js?v=999'
    ];
    
    const STATIC_ROUTES = {
