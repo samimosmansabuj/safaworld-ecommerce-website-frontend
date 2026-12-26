@@ -99,10 +99,6 @@ function injectGA4(measurementId) {
 // ---------------------------------------------------------------------
 // 2. Optional: log fired events back to backend for dashboard visibility
 // ---------------------------------------------------------------------
-function _campaignFields(p) {
-    return (p && p.campaign) ? { campaign: p.campaign, campaign_price: Number(p.campaign_price != null ? p.campaign_price : p.price) } : {};
-}
-
 function logEventToBackend(eventName, payload) {
     try {
         fetch(`${window.API_BASE}/api/marketing/log-event/`, {
@@ -131,8 +127,7 @@ function GAViewItemEvent(product) {
                     item_id: String(product.id),
                     item_name: product.name,
                     price: Number(product.discount_price),
-                    quantity: 1,
-                    ..._campaignFields(product)
+                    quantity: 1
                 }
             ]
         }
@@ -148,7 +143,7 @@ function GAViewItemEvent(product) {
         });
     }
 
-    logEventToBackend('view_item', { product_id: product.id, content_name: product.name, content_type: 'product', value: product.discount_price, currency: 'BDT', ..._campaignFields(product) });
+    logEventToBackend('view_item', { product_id: product.id, content_name: product.name, content_type: 'product', value: product.discount_price, currency: 'BDT' });
 }
 
 function GAAddToCartEvent(product) {
@@ -163,8 +158,7 @@ function GAAddToCartEvent(product) {
                     item_id: String(product.id),
                     item_name: product.name,
                     price: Number(product.discount_price),
-                    quantity: 1,
-                    ..._campaignFields(product)
+                    quantity: 1
                 }
             ]
         }
@@ -185,8 +179,7 @@ function GAAddToCartEvent(product) {
             content_name: product.name,
             content_type: 'product',
             value: Number(product.discount_price),
-            currency: 'BDT',
-            ..._campaignFields(product)
+            currency: 'BDT'
         }
     );
 }
@@ -202,8 +195,7 @@ function GAInitiateCheckoutEvent(products, total) {
                 item_id: String(product.id),
                 item_name: product.name,
                 price: Number(product.price),
-                quantity: Number(product.quantity),
-                ..._campaignFields(product)
+                quantity: Number(product.quantity)
             }))
         }
     });
@@ -222,15 +214,13 @@ function GAInitiateCheckoutEvent(products, total) {
     }
 
     logEventToBackend('begin_checkout', {
-        ...(products.some(p => p.campaign) ? { campaigns: [...new Set(products.filter(p => p.campaign).map(p => p.campaign))] } : {}),
         currency: "BDT",
         value: Number(total),
         items: products.map(product => ({
             item_id: String(product.id),
             item_name: product.name,
             price: Number(product.price),
-            quantity: Number(product.quantity),
-            ..._campaignFields(product)
+            quantity: Number(product.quantity)
         }))
     }
     );
@@ -268,8 +258,7 @@ function GAInitiatePurchaseEvent(products, total, orderId) {
                 item_id: String(product.id),
                 item_name: product.name,
                 price: Number(product.price),
-                quantity: Number(product.quantity),
-                ..._campaignFields(product)
+                quantity: Number(product.quantity)
             }))
         }
         // user_data: userData,
@@ -297,7 +286,6 @@ function GAInitiatePurchaseEvent(products, total, orderId) {
     }
 
     logEventToBackend('purchase', {
-            ...(products.some(p => p.campaign) ? { campaigns: [...new Set(products.filter(p => p.campaign).map(p => p.campaign))] } : {}),
             transaction_id: transactionId,
             currency: "BDT",
             value: Number(total),
@@ -305,8 +293,7 @@ function GAInitiatePurchaseEvent(products, total, orderId) {
                 item_id: String(product.id),
                 item_name: product.name,
                 price: Number(product.price),
-                quantity: Number(product.quantity),
-                ..._campaignFields(product)
+                quantity: Number(product.quantity)
             }))
         }
     );

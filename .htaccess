@@ -15,8 +15,6 @@ RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
-RewriteRule ^campaign/([a-zA-Z0-9_-]+)/?$ campaign.html [L,QSA]
-
 # ----------------------------------------------------------------------
 # 2. REDIRECT /index.html TO ROOT / (301 Permanent Redirect)
 # ----------------------------------------------------------------------
@@ -29,7 +27,7 @@ RewriteRule ^index\.html$ / [R=301,L]
 #    Excludes /components/ and internal templates
 # ----------------------------------------------------------------------
 RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/+([a-zA-Z0-9_-]+)\.html [NC]
-RewriteCond %1 !^(index|product-details|campaign)$ [NC]
+RewriteCond %1 !^(index|product-details)$ [NC]
 RewriteRule ^([a-zA-Z0-9_-]+)\.html$ /$1 [R=301,L]
 
 # ----------------------------------------------------------------------

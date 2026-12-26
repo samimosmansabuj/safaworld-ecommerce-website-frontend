@@ -1,6 +1,6 @@
 /* ==========Config js===============
    TOKEN HELPERS  */
-   function getAccessToken() {
+function getAccessToken() {
     return localStorage.getItem("access") || "";
 }
 
@@ -22,6 +22,7 @@ function getAuthHeaders() {
     };
 }
 // =========================
+
 
 /* =========================
    LOGOUT */
@@ -58,5 +59,3 @@ async function logoutUser() {
 }
 // =========================
 
-window.CAMPAIGN_API_PATH = "/api/ecom/campaigns/";
-window.POPUP_API_PATH = "/site/api/popup/";

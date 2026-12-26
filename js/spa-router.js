@@ -3,7 +3,7 @@
    Smooth client-side routing with Global Loader transitions
    ========================================================== */
 
-   (function () {
+(function () {
     'use strict';
 
     const PAGE_CACHE = new Map();
@@ -46,9 +46,7 @@
         'address': 'address.html',
         'address.html': 'address.html',
         'all_product': 'product-list.html',
-        'all_product.html': 'product-list.html',
-        'campaigns': 'campaigns.html',
-        'campaigns.html': 'campaigns.html'
+        'all_product.html': 'product-list.html'
     };
 
     function sleep(ms) {
@@ -60,37 +58,6 @@
      */
     function resolveRoute(pathname, search) {
         const cleanPath = pathname.replace(/^\/+|\/+$/g, '');
-
-        const campParts = cleanPath.split('/');
-        if (campParts[0] === 'campaign' && campParts[1]) {
-            return {
-                cleanPath: `campaign/${campParts[1]}`,
-                fetchUrl: '/campaign.html',
-                cleanUrl: `/campaign/${campParts[1]}` + (search || ''),
-                isProduct: false,
-                isCampaign: true
-            };
-        }
-        if (cleanPath === 'campaign' || cleanPath === 'campaign.html') {
-            const cp = new URLSearchParams(search);
-            const cslug = cp.get('slug');
-            if (cslug) {
-                cp.delete('slug');
-                const rest = cp.toString() ? '?' + cp.toString() : '';
-                return {
-                    cleanPath: `campaign/${cslug}`,
-                    fetchUrl: '/campaign.html',
-                    cleanUrl: `/campaign/${encodeURIComponent(cslug)}` + rest,
-                    isProduct: false,
-                    isCampaign: true
-                };
-            }
-        }
-
-        const keepCampaignQuery = (() => {
-            const c = new URLSearchParams(search).get('campaign');
-            return c ? `?campaign=${encodeURIComponent(c)}` : '';
-        })();
 
         // Root
         if (!cleanPath || cleanPath === 'index' || cleanPath === 'index.html') {
@@ -109,7 +76,7 @@
             return {
                 cleanPath: `product/${slug}`,
                 fetchUrl: `/product-details.html?slug=${encodeURIComponent(slug)}`,
-                cleanUrl: `/product/${slug}${keepCampaignQuery}`,
+                cleanUrl: `/product/${slug}`,
                 isProduct: true,
                 slug: slug
             };
@@ -122,7 +89,7 @@
             return {
                 cleanPath: querySlug ? `product/${querySlug}` : 'product-details',
                 fetchUrl: `/product-details.html${search || (querySlug ? `?slug=${encodeURIComponent(querySlug)}` : '')}`,
-                cleanUrl: querySlug ? `/product/${querySlug}${keepCampaignQuery}` : `/product-details${search || ''}`,
+                cleanUrl: querySlug ? `/product/${querySlug}` : `/product-details${search || ''}`,
                 isProduct: true,
                 slug: querySlug
             };
@@ -239,8 +206,7 @@
                 'checkout': 'Checkout',
                 'wishlist': 'My Wishlist',
                 'cart': 'Shopping Cart',
-                'address': 'My Addresses',
-                'campaigns': 'Campaigns'
+                'address': 'My Addresses'
             };
             title = BREADCRUMB_MAP[routeInfo.cleanPath] || (routeInfo.isProduct ? 'Product Details' : 'Page');
         }
@@ -310,11 +276,8 @@
                 window.updateMetaForRoute(cleanPath);
             }
 
-            if (routeInfo.isCampaign || cleanPath === 'campaigns') {
-                if (window.PWCampaign && typeof PWCampaign.boot === 'function') PWCampaign.boot();
-            } else if (!cleanPath || cleanPath === 'index') {
+            if (!cleanPath || cleanPath === 'index') {
                 if (typeof perPage !== 'undefined') perPage = 12;
-                if (window.PWCampaign && typeof PWCampaign.boot === 'function') PWCampaign.boot();
                 if (typeof loadProducts === 'function') loadProducts();
                 if (typeof featureSectionAdd === 'function') featureSectionAdd();
                 if (typeof loadHeroSlider === 'function') loadHeroSlider();
