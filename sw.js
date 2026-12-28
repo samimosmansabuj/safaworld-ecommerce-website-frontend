@@ -4,24 +4,24 @@
    and clean URL routing (/product/:slug)
    ======================================================= */
 
-   const CACHE_NAME = 'safaworld-pwa-v5';
+   const CACHE_NAME = 'safaworld-pwa-v7';
 
    const PRECACHE_ASSETS = [
        '/',
        '/offline.html',
        '/manifest.json',
-       '/css/home.css?v=999',
-       '/css/products.css?v=999',
-       '/css/product.css?v=999',
+       '/css/home.css?v=60',
+       '/css/products.css?v=60',
+       '/css/product.css?v=60',
        '/images/safa-world-logo.jpg',
        '/images/logo-loader.png',
        '/images/icons/icon-192x192.png',
        '/images/icons/icon-512x512.png',
-       '/js/spa-router.js?v=9992113',
-       '/js/loadComponents.js?v=999',
-       '/js/main.js?v=9992112',
-       '/js/meta-manager.js?v=999',
-       '/js/pwa-installer.js?v=999'
+       '/js/spa-router.js?v=602113',
+       '/js/loadComponents.js?v=60',
+       '/js/main.js?v=602112',
+       '/js/meta-manager.js?v=60',
+       '/js/pwa-installer.js?v=60'
    ];
    
    const STATIC_ROUTES = {
@@ -39,7 +39,8 @@
        'wishlist': 'wishlist.html',
        'cart': 'cart.html',
        'address': 'address.html',
-       'all_product': 'all_product.html'
+       'all_product': 'all_product.html',
+       'campaigns': 'campaigns.html'
    };
    
    self.addEventListener('install', (event) => {
@@ -117,6 +118,13 @@
            return;
        }
    
+       if (pathParts[0] === 'campaign' && pathParts[1]) {
+           event.respondWith(
+               fetch('/campaign.html').catch(() => caches.match('/offline.html'))
+           );
+           return;
+       }
+
        // 2. Check if it's a known static page
        if (STATIC_ROUTES[cleanPath]) {
            const targetHtml = '/' + STATIC_ROUTES[cleanPath] + (url.search || '');

@@ -63,25 +63,36 @@ async function initComponents() {
         document.getElementById("footer-container") ? loadComponent("footer-container", "/components/footer.html") : Promise.resolve()
     ]);
 
+    if (!window.PWCampaign && !document.querySelector('script[src*="campaign.js"]')) {
+        const cmpScript = document.createElement("script");
+        cmpScript.src = "js/campaign.js?v=60";
+        document.body.appendChild(cmpScript);
+    }
+    if (!window.PWPopup && !document.querySelector('script[src*="popup.js"]')) {
+        const popScript = document.createElement("script");
+        popScript.src = "js/popup.js?v=60";
+        document.body.appendChild(popScript);
+    }
+
     setTimeout(() => {
         // Load Meta Manager if not already loaded
         if (typeof window.updateMetaTags !== "function") {
             const sm = document.createElement("script");
-            sm.src = "js/meta-manager.js?v=999";
+            sm.src = "js/meta-manager.js?v=60";
             document.head.appendChild(sm);
         }
 
         // Load PWA Installer if not already loaded
         if (typeof window.showPwaInstallPrompt !== "function") {
             const sp = document.createElement("script");
-            sp.src = "js/pwa-installer.js?v=999";
+            sp.src = "js/pwa-installer.js?v=60";
             document.body.appendChild(sp);
         }
 
         // Ensure cart.js is loaded on any page
         if (typeof loadCartItems !== "function") {
             const s = document.createElement("script");
-            s.src = "js/cart.js?v=999";
+            s.src = "js/cart.js?v=60";
             s.onload = () => {
                 if (typeof updateCartCountFromBackend === "function") updateCartCountFromBackend();
                 if (typeof loadCartItems === "function") loadCartItems();

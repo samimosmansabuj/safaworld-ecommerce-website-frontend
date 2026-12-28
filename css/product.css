@@ -152,7 +152,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 24px;
-    padding: 26px 56px; 
+    padding: 16px 56px;
   }
 
   .slide-text {
@@ -172,7 +172,7 @@
     max-width: none;
     width: 100%;
     aspect-ratio: 1400 / 500;
-    max-height: 300px;
+    max-height: clamp(190px, 27vh, 300px);
     border-radius: var(--r);
   }
 

@@ -30,11 +30,30 @@ function guestCartCount() {
     return getGuestCart().reduce((sum, i) => sum + Number(i.quantity || 0), 0);
 }
 
+function sameGuestLine(i, productId, variantId, campaign) {
+    return i.product_id === productId &&
+        (i.variant_id || null) === (variantId || null) &&
+        (i.campaign || null) === (campaign || null);
+}
+
+function cartCampaignTag(item) {
+    if (!item.campaign || !window.PWCampaign) return "";
+    return PWCampaign.lineTag({
+        campaign: item.campaign,
+        title: item.campaign_title,
+        badge: item.campaign_valid === false ? "" : item.campaign_badge,
+        valid: item.campaign_valid === false ? false : (item.campaign_valid ? true : undefined),
+        reason: item.campaign_reason,
+        remaining: item.campaign_remaining,
+        message: item.campaign_message,
+        normalUnit: item.normal_unit != null ? item.normal_unit : null
+    });
+}
+
 function guestCartAdd(productId, variantId, quantity, snapshot = {}) {
     const cart = getGuestCart();
-    const existing = cart.find(i =>
-        i.product_id === productId && (i.variant_id || null) === (variantId || null)
-    );
+    const campaign = snapshot.campaign || null;
+    const existing = cart.find(i => sameGuestLine(i, productId, variantId, campaign));
 
     if (existing) {
         existing.quantity += quantity;
@@ -48,27 +67,24 @@ function guestCartAdd(productId, variantId, quantity, snapshot = {}) {
             price: snapshot.price || 0,
             discount_price: snapshot.discount_price || null,
             attributes: snapshot.attributes || null,
+            ...(campaign ? { campaign: campaign, campaign_title: snapshot.campaign_title || "", surface: snapshot.surface || "campaign_page" } : {}),
         });
     }
     saveGuestCart(cart);
 }
 
-function guestCartUpdateQty(productId, variantId, quantity) {
+function guestCartUpdateQty(productId, variantId, quantity, campaign = null) {
     const cart = getGuestCart();
-    const item = cart.find(i =>
-        i.product_id === productId && (i.variant_id || null) === (variantId || null)
-    );
+    const item = cart.find(i => sameGuestLine(i, productId, variantId, campaign));
     if (item) {
         item.quantity = quantity;
         saveGuestCart(cart);
     }
 }
 
-function guestCartRemove(productId, variantId) {
+function guestCartRemove(productId, variantId, campaign = null) {
     let cart = getGuestCart();
-    cart = cart.filter(i =>
-        !(i.product_id === productId && (i.variant_id || null) === (variantId || null))
-    );
+    cart = cart.filter(i => !sameGuestLine(i, productId, variantId, campaign));
     saveGuestCart(cart);
 }
 
@@ -100,7 +116,7 @@ function updateSummaryFromSelection() {
 
         summaryRowsHtml += `
             <div class="summary-row drawer-summary-item">
-                <span>${productName} × ${item.quantity}</span>
+                <span>${productName} × ${item.quantity}${item.campaign ? ' <small class="cmp-sum-tag" title="Campaign price">🏷</small>' : ""}</span>
                 <span>৳ ${item.total}</span>
             </div>
         `;
@@ -177,6 +193,17 @@ async function loadCartItems() {
                     total: i.total,
                     attributes: i.variant,
                     out_of_stock: false,
+                    ...(i.campaign ? {
+                        campaign: i.campaign,
+                        surface: i.surface || "campaign_page",
+                        campaign_title: i.campaign_title || "",
+                        campaign_valid: i.campaign_valid === false ? false : true,
+                        campaign_reason: i.campaign_reason || null,
+                        campaign_remaining: i.campaign_stock_left != null ? i.campaign_stock_left : (i.campaign_remaining != null ? i.campaign_remaining : null),
+                        campaign_message: i.campaign_message || "",
+                        campaign_badge: i.badge_text || "",
+                        normal_unit: i.normal_unit_price != null ? Number(i.normal_unit_price) : null,
+                    } : {}),
                 }));
             }
         } else {
@@ -186,7 +213,8 @@ async function loadCartItems() {
                 // 🔥 REFRESH PRICE/STOCK FROM BACKEND (batch, single call)
                 try {
                     const ids = guestCart.map(i => i.product_id).join(",");
-                    const res = await fetch(`${API_BASE}/cart/guest-refresh/?ids=${ids}`);
+                    const cq = window.PWCampaign ? PWCampaign.campaignLinesQuery(guestCart) : "";
+                    const res = await fetch(`${API_BASE}/cart/guest-refresh/?ids=${ids}${cq}`, cq ? { cache: "no-store" } : undefined);
                     const data = await res.json();
 
                     if (data.status && Array.isArray(data.data)) {
@@ -207,7 +235,7 @@ async function loadCartItems() {
                                 }
                             }
 
-                            return {
+                            const merged = {
                                 ...item,
                                 name: live.name || item.name,
                                 image: live.image || item.image,
@@ -215,6 +243,7 @@ async function loadCartItems() {
                                 discount_price: liveDiscount,
                                 stock: liveStock,
                             };
+                            return (item.campaign && window.PWCampaign) ? PWCampaign.mergeGuestLine(merged, data) : merged;
                         });
 
                         saveGuestCart(guestCart); // persist refreshed snapshot
@@ -225,10 +254,10 @@ async function loadCartItems() {
             }
 
             items = guestCart.map(i => {
-                const unit = i.discount_price || i.price || 0;
+                const unit = (i.campaign && window.PWCampaign) ? PWCampaign.guestBaseUnit(i) : (i.discount_price || i.price || 0);
                 const outOfStock = typeof i.stock === "number" && i.stock < i.quantity;
                 return {
-                    key: `guest-${i.product_id}-${i.variant_id || 0}`,
+                    key: `guest-${i.product_id}-${i.variant_id || 0}${i.campaign ? "-c-" + i.campaign : ""}`,
                     server_id: null,
                     product_id: i.product_id,
                     variant_id: i.variant_id,
@@ -239,6 +268,16 @@ async function loadCartItems() {
                     total: unit * i.quantity,
                     attributes: i.attributes,
                     out_of_stock: outOfStock,
+                    ...(i.campaign ? {
+                        campaign: i.campaign,
+                        surface: i.surface || "campaign_page",
+                        campaign_title: i.campaign_title || "",
+                        campaign_valid: i.campaign_valid,
+                        campaign_reason: i.campaign_reason || null,
+                        campaign_remaining: i.campaign_remaining != null ? i.campaign_remaining : null,
+                        campaign_badge: i.campaign_valid ? (i.campaign_badge || "") : "",
+                        normal_unit: Number(i.discount_price || i.price || 0),
+                    } : {}),
                 };
             });
         }
@@ -297,6 +336,7 @@ async function loadCartItems() {
                     <div class="cart-drawer-info">
                         <div class="cart-drawer-item-title">${productName}</div>
                         ${variantText ? `<div class="cart-drawer-variant">${variantText}</div>` : ""}
+                        ${cartCampaignTag(item)}
                         <div class="cart-drawer-price-row">
                             <span class="cart-drawer-item-total">৳ ${item.total}</span>
                             <span class="cart-drawer-unit-price">(${item.quantity} × ৳ ${item.price})</span>
@@ -343,6 +383,7 @@ async function loadCartItems() {
                             ${productName}
                             ${variantText ? `<span style="color:#888;font-size:12px"> (${variantText})</span>` : ""}
                         </div>
+                        ${cartCampaignTag(item)}
                         <div class="cart-total-price">৳ ${item.total}</div>
                         <div class="cart-subtotal-mini">${item.quantity} x ৳ ${item.price}</div>
                         ${stockWarning}
@@ -379,7 +420,8 @@ function goToCheckout() {
         const selectedItems = selected.map(i => ({
             product_id: i.product_id,
             variant_id: i.variant_id,
-            quantity: i.quantity
+            quantity: i.quantity,
+            ...(i.campaign ? { campaign: i.campaign, surface: i.surface || "campaign_page" } : {})
         }));
         localStorage.setItem("checkout_guest_items", JSON.stringify(selectedItems));
         localStorage.removeItem("checkout_cart_ids");
@@ -409,7 +451,7 @@ async function changeQty(key, quantity) {
         const data = await res.json();
         if (data.status) loadCartItems();
     } else {
-        guestCartUpdateQty(item.product_id, item.variant_id, quantity);
+        guestCartUpdateQty(item.product_id, item.variant_id, quantity, item.campaign || null);
         loadCartItems();
         updateCartCountFromBackend?.();
     }
@@ -427,7 +469,7 @@ async function removeCartItem(key) {
         const data = await res.json();
         if (data.status) loadCartItems();
     } else {
-        guestCartRemove(item.product_id, item.variant_id);
+        guestCartRemove(item.product_id, item.variant_id, item.campaign || null);
         loadCartItems();
         updateCartCountFromBackend?.();
     }
